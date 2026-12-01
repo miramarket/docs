@@ -36,6 +36,15 @@ Use this checklist after a successful simulation and before **Run Live**, which 
 - Is the allocation correct?
 - If you use **Exit** or **Hold**, is that intentional?
 
+## Check a limit order
+
+- Is each prediction-market action the order type you intend, **Market** or **Limit**?
+- Is the limit price on the right side of the market? A buy above the best ask, or a sell below the best bid, fills at once like a market order.
+- Is the expiry what you intend, **Good 'til canceled** or **12am PT**?
+- Are you comfortable with the strategy waiting, or skipping that branch, if the order never fills?
+- Does a limit buy reach Polymarket's 5-share minimum at its price?
+- Is your stop-loss a Price Condition or an ROI Condition? A limit sell is a take-profit, not a stop.
+
 ## Check a perp
 
 - Is the leverage what you intend? Leverage multiplies losses as well as gains.
@@ -55,6 +64,6 @@ Signing in and adding funds does not start a live run. You must separately choos
 
 If the [strategy assistant](/strategy-builder/assistant) built the strategy, or you started from a [featured strategy](/strategy-builder/featured-strategies), review it like any other strategy. Its markets, thresholds, and allocations are what the assistant or the author chose, not automatically what you intend.
 
-Live trading can lose money. Prices can move, a market can close, a leveraged perp can be liquidated, and execution or fills can fail or differ from what you expect.
+Live trading can lose money. Prices can move, a market can close, a leveraged perp can be liquidated, a limit order can stay unfilled, and execution or fills can fail or differ from what you expect.
 
 Only use **Run Live** when you are comfortable with those risks.

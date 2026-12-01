@@ -31,6 +31,8 @@ Examples:
 
 Check the side and comparison carefully. `>` and `<` produce opposite behavior. A displayed market price is not a guarantee that an action will execute at that exact price.
 
+A Price Condition followed by a market action sends a market order once the price is seen at your threshold, so it can fill at a worse price. To trade a Polymarket market at a set price or better, make the action a [limit order](/strategy-builder/limit-orders) instead.
+
 If you add more than one rule to the same condition, every rule must be met. For example, you can wait for a `YES` side to reach `60¢` **and** for the market to be within ten minutes of close.
 
 A price condition can also watch a [tokenized stock](/strategy-builder/markets#tokenized-stocks). The threshold is then a share price in dollars rather than a probability: "if TSLA is greater than `$400`, continue." The condition watches the stock's reference share price, which usually sits slightly below the pool price a trade pays. A few newer stocks, such as Palantir and Micron, have no reference price yet; a condition on one of them watches the pool's average price over the last 15 minutes, which lags the pool price after a fast move.
@@ -88,6 +90,7 @@ Use this condition only when you understand how the market resolves and what eac
 | --- | --- |
 | Watched market and side | A condition can watch a different market from the one an action buys. |
 | Price or ROI | A Price Condition waits for a price level. An ROI Condition waits for a percent return on the position above it. |
+| Price level or order price | A Price Condition reacts to a price with a market order. A [limit order](/strategy-builder/limit-orders) rests at a price and continues when it fills. |
 | Time mode | Market close and final resolution can happen at different times. |
 | Follow-up action | A condition without an action only watches; it does not move funds. |
 
@@ -96,6 +99,7 @@ Use this condition only when you understand how the market resolves and what eac
 Ask yourself:
 
 - Do you need a price threshold? Use **Price Condition**.
+- Do you want to buy or sell a Polymarket market at a set price or better? Use a [limit order](/strategy-builder/limit-orders), which is an order type on the market action, not a condition card.
 - Do you want to take profit or stop a loss at a percent? Use **ROI Condition**.
 - Do you need a time trigger? Use **Time Condition**.
 - Do you need to branch after an outcome resolves? Use **Resolution**.
@@ -104,6 +108,7 @@ Ask yourself:
 
 - Watching the wrong market or side.
 - Reversing a price comparison.
+- Expecting a Price Condition to trade at its threshold. It sends a market order; a [limit order](/strategy-builder/limit-orders) sets the price.
 - Treating market close and market resolution as the same moment.
 - Entering a probability where a stock or perp condition expects dollars. A stock threshold of `0.6` means sixty cents a share, not 60%.
 - Setting a short's stop-loss below the entry price. A short loses money as the price rises, so its stop-loss is a price above where you entered.

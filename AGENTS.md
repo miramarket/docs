@@ -20,6 +20,7 @@
 - Use "perp" for a perpetual future on Hyperliquid, and `LONG` or `SHORT` for its side.
 - Use "condition" for a rule that decides when the strategy should act.
 - Use "action" for what the strategy does after a rule is met. The action that moves funds back to the wallet is **Exit**; it and **Hold** sit under **Utils** in the **Condition** tab.
+- Use "limit order" for an order that rests on a Polymarket order book at a set price, and "market order" for one that trades right away. In the builder a limit order is an **Order type** on a prediction-market node, not a condition card. Limit orders are Polymarket only; do not describe them for stocks or perps.
 - Use "recurring market" for a market family that repeats over time.
 - Use "strategy assistant" for the chatbox that builds strategies from plain English, and "featured strategy" for a ready-made strategy on the home page. Templates were removed from the app; do not document them.
 - Use **Simulate** for simulated runs: it is the button label in the builder, on featured strategies, and on the MCP strategy card.

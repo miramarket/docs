@@ -46,11 +46,18 @@ A **CONDITION** node watches a market and fires when a signal crosses a threshol
 ```ts
 {
   watch: { venue: "POLYMARKET" | "BASE_STOCKS" | "HYPERLIQUID", market_id: string, outcome_token: "YES" | "NO" | "LONG" | "SHORT", token_id?: string };
-  signal: "IMPLIED_PROBABILITY" | "PRICE_USD" | "ROI_PCT" | "PNL_USD" | "TIME_SINCE_GROUP_SECONDS" | "TIME_TO_RESOLUTION_SECONDS";
+  signal: "IMPLIED_PROBABILITY" | "PRICE_USD" | "ROI_PCT" | "PNL_USD" | "LIMIT_PRICE" | "TIME_SINCE_GROUP_SECONDS" | "TIME_TO_RESOLUTION_SECONDS";
   trigger: "CROSS_ABOVE" | "CROSS_BELOW";
-  threshold: number;   // 0–1 for IMPLIED_PROBABILITY; dollars for PRICE_USD (per share for a stock, mark price for a perp)
+  threshold: number;   // 0–1 for IMPLIED_PROBABILITY; dollars for PRICE_USD (per share for a stock, mark price for a perp); the order price, strictly between 0 and 1, for LIMIT_PRICE
+  limit?: {            // LIMIT_PRICE only
+    expires_after_seconds?: number;       // at least 60
+    expires_at_day_end?: boolean;         // canceled at the next 12am Pacific Time
+    price_from?: "BEST_BID" | "BEST_ASK"; // price read from the order book when the order is placed; threshold is then 0
+  };
 }
 ```
+
+A condition with `signal: "LIMIT_PRICE"` is a Limit condition: a resting limit order on Polymarket, not a watched price. See rule 16.
 
 An **ACTION** node does something with capital:
 
@@ -73,7 +80,7 @@ An **edge** links an ACTION to the CONDITION that follows it (`ACTION -> CONDITI
 
 ### What `validate` checks — and what it doesn't
 
-`miramarket-cli validate ./strategy.json --json` catches structural problems fast: missing required fields, duplicate IDs, `allocation_pct` sums that aren't exactly 100, edges that don't go `ACTION -> CONDITION`, cycles, and unreachable nodes. It also checks where each `ROI_PCT` condition sits: one with no `BUY` above it, watching a different token from that `BUY`, or at or below `-100` is rejected, and so is an `ROI_PCT` take-profit no price can reach, judged from the market's price now (rule 2). Beyond that it has **no idea what you meant** — it cannot tell you that a condition will never fire, or that an action will be funded with $0. The rules below cover exactly that gap.
+`miramarket-cli validate ./strategy.json --json` catches structural problems fast: missing required fields, duplicate IDs, `allocation_pct` sums that aren't exactly 100, edges that don't go `ACTION -> CONDITION`, cycles, and unreachable nodes. It also checks where each `ROI_PCT` condition sits: one with no `BUY` above it, watching a different token from that `BUY`, or at or below `-100` is rejected, and so is an `ROI_PCT` take-profit no price can reach, judged from the market's price now (rule 2). It enforces the structure of a Limit condition too (rule 16). Beyond that it has **no idea what you meant** — it cannot tell you that a condition will never fire, or that an action will be funded with $0. The rules below cover exactly that gap.
 
 ## Rules for a strategy that actually behaves as intended
 
@@ -148,6 +155,44 @@ miramarket-cli perps positions --json                                 # open pos
 ```
 
 A strategy funds its perp legs itself: posting one moves USDC to Hyperliquid on demand. Hyperliquid perps are not available in some regions, including the United States; there, a live `post` of a strategy that opens a perp position is refused with "Hyperliquid perps are not available in your region" (exit `4`).
+
+**16. A limit order is a Limit condition (`signal: "LIMIT_PRICE"`). A price condition followed by a buy is not one.** A Limit condition is a resting limit order on Polymarket's order book. Author it as an ordinary `CONDITION` node with exactly one `ACTION` beneath it in a `SINGLE` group. `threshold` is the order price:
+
+```json
+"condition": {
+  "watch": { "venue": "POLYMARKET", "market_id": "<same market as the action>", "outcome_token": "YES", "token_id": "<same token as the action>" },
+  "signal": "LIMIT_PRICE",
+  "trigger": "CROSS_BELOW",
+  "threshold": 0.42,
+  "limit": { "expires_after_seconds": 86400 }
+}
+```
+
+- **Which one to use.** `IMPLIED_PROBABILITY` `CROSS_BELOW` `0.42` with a `BUY` sends a **market** order when the price is seen at 42¢: it pays the taker fee and can fill worse than 42¢. A Limit condition rests on the book and fills at 42¢ or better, or not at all. Use a Limit condition when the user names a price to trade at ("buy at 42¢", "a limit order at 42", "sell at 60 or better"). Use a price condition when a level is a signal to act on ("buy once it drops under 42%", a stop-loss, an exit on another market). Market orders are the default, and nothing converts a price condition into a limit order for you. Do not use a Limit condition the user did not ask for: an order that never fills leaves the money waiting.
+- **`strategies generate` does not write Limit conditions.** Neither does the MCP tool `strategy_generate`. Author one by hand.
+- **At run time.** When the condition is armed, Miramarket places the order at that price for the action's amount. A buy commits the branch's cash to the order while it rests; a sell commits the shares. The condition is met when the order has finished with a fill, and what is chained under the action then arms as usual, on whatever filled. An order that ends with nothing filled (expired, canceled by the venue, market closed) skips its branch, with reason `limit_unfilled` in the run's `skippedNodes`.
+- **Direction.** A buy uses `CROSS_BELOW` ("this price or lower"). A sell uses `CROSS_ABOVE` ("this price or higher").
+- **`threshold` is the order price,** a fraction strictly between 0 and 1 (`0.42` is 42¢, `0.425` is 42.5¢), not a percent.
+- **`watch` is the trade itself:** the same `venue`, `market_id`, `outcome_token`, and `token_id` as the action's target. For a sell, use those of the position above it.
+- **Expiry.** `limit.expires_after_seconds` (optional, at least 60) cancels the order that long after it is placed. `limit.expires_at_day_end: true` cancels it at the next 12am Pacific Time instead. Set one or the other, never both. With neither, the order is good till canceled: it rests until it fills or the run ends.
+- **`limit.price_from`** (`"BEST_BID"` or `"BEST_ASK"`) takes the order's price from the order book at the moment the order is placed, and `threshold` must then be `0`. Use it for a Limit order that waits on a condition first, where a price fixed in advance may no longer fit the market. `BEST_BID` is the highest bid: a buy joins the queue, a sell fills at once. `BEST_ASK` is the lowest ask: a buy fills at once and never above that price, a sell joins the queue. The price is read once and the order is not moved afterward, so pair it with an expiry. If that side of the book is empty, nothing is placed and the branch is skipped (`limit_unfilled`).
+- **A Limit buy needs cash.** Put it at the root, under a cash `HOLD`, or after a sell. It cannot be chained directly under a position. An opening Limit buy must also reach Polymarket's 5-share minimum at its price, after fees, or `validate` rejects it and names the principal it needs.
+- **A Limit sell sells the position it is chained under.** Put it under the `BUY` whose position it sells, directly or under a `HOLD` of that position. Its action is `MOVE_TO_WALLET` or `SELL_MARKET_OUTCOME`, and never sets `whole_position`.
+- **A Limit sell cannot be a stop-loss.** It means "this price or higher". Author a stop as a price condition or `ROI_PCT` beside it.
+- **Beside other conditions.** Conditions under one action are alternatives, and the first to fire wins (rule 6). If a sibling such as a stop-loss fires first, the resting order is canceled before the sibling trades, and any part already filled is recorded. If the order fills first, the siblings are skipped.
+- **One order per condition, one Limit condition per action.** Exactly one action (`BUY_MARKET_OUTCOME`, `SELL_MARKET_OUTCOME`, or `MOVE_TO_WALLET`), no `conjuncts`, no `timing`, and at most one Limit condition among the conditions under one action. Chain a second under the first's action instead.
+- **Polymarket only.** `LIMIT_PRICE` on a Hyperliquid perp or a Base stock is rejected. Use a price condition there.
+
+Part fills decide when a part-filled order counts as done:
+
+- **A part-filled buy is ended early in two cases, and the rest of it is canceled.** (1) The market rises to the price of a sell chained beneath it on the same token (a Limit sell, a rising price condition, or an ROI target). (2) It gets no further fill for 10 minutes; each fill restarts the clock. Either way the run carries on with what filled, and the unspent cash returns to the run. Tell the user this when they ask for a bracket (buy at a price, sell at a higher one): the position may be smaller than the order.
+- **A buy that has filled nothing is never ended this way.** Use `limit.expires_after_seconds` to give up on an untouched order.
+- **A part-filled sell keeps resting.** A stop beside it stays armed. If the stop fires first, the resting sell is canceled and the stop sells what is left.
+- **A sell placed after its buy was ended early can trade at once,** as a taker: at its price or better, with the taker fee.
+- **When the run is exited or fails,** every resting order is canceled and what had filled is recorded.
+- **Simulated runs fill whole.** A simulated order (`--demo`) fills entirely at its own price when the live book crosses it.
+
+`validate` enforces every structural rule above, and posting refuses the same strategies with code `LIMIT_CONDITION_INVALID`. It cannot tell that a price condition should have been a limit order, or the reverse. `preview` lists each Limit condition under `limit_conditions[]` as the order it places ("Limit buy YES at 42c, good for 1d"), and `strategies show` reports the run's orders under `limitOrders[]` ("resting, 40 of 100 filled @ 0.42").
 
 ## Worked examples
 
@@ -421,6 +466,89 @@ Open a 3x short on ETH, then close it if the mark price rises above $4,200. The 
 }
 ```
 
+### Limit buy, then a Limit sell beside a stop-loss (rules 6, 7, 16)
+
+Three conditions around one position. `cond_buy` is a Limit condition at the root: a resting buy of `YES` at 42¢ with the whole $50, canceled after a day if it has not filled. Once it fills, the two conditions chained under the buy arm as alternatives. `cond_tp` is a Limit sell: a resting sell of the position at 60¢ or higher. `cond_stop` is a plain price condition: when `YES` is seen under 30¢ it sells at market. If the stop fires first, the resting sell is canceled before the stop trades. If the Limit sell fills first, the stop is skipped. If the buy order ends unfilled, the branch is skipped (`limit_unfilled`) and nothing is bought.
+
+```json
+{
+  "version": "1.1.0",
+  "strategy_id": "limit-buy-tp-stop-v1",
+  "initial_principal_usd": 50,
+  "root_node_id": "cond_buy",
+  "nodes": [
+    {
+      "node_id": "cond_buy",
+      "type": "CONDITION",
+      "level": 0,
+      "condition": {
+        "watch": { "venue": "POLYMARKET", "market_id": "<market-id>", "outcome_token": "YES", "token_id": "<token-id>" },
+        "signal": "LIMIT_PRICE",
+        "trigger": "CROSS_BELOW",
+        "threshold": 0.42,
+        "limit": { "expires_after_seconds": 86400 }
+      }
+    },
+    {
+      "node_id": "act_buy",
+      "type": "ACTION",
+      "level": 0,
+      "action": {
+        "action_type": "BUY_MARKET_OUTCOME",
+        "allocation_pct": 100,
+        "target": {
+          "venue": "POLYMARKET",
+          "market": { "market_id": "<market-id>", "outcome_token": "YES", "token_id": "<token-id>" }
+        }
+      }
+    },
+    {
+      "node_id": "cond_tp",
+      "type": "CONDITION",
+      "level": 1,
+      "condition": {
+        "watch": { "venue": "POLYMARKET", "market_id": "<market-id>", "outcome_token": "YES", "token_id": "<token-id>" },
+        "signal": "LIMIT_PRICE",
+        "trigger": "CROSS_ABOVE",
+        "threshold": 0.6
+      }
+    },
+    {
+      "node_id": "act_tp",
+      "type": "ACTION",
+      "level": 1,
+      "action": { "action_type": "MOVE_TO_WALLET", "allocation_pct": 100, "target": {} }
+    },
+    {
+      "node_id": "cond_stop",
+      "type": "CONDITION",
+      "level": 1,
+      "condition": {
+        "watch": { "venue": "POLYMARKET", "market_id": "<market-id>", "outcome_token": "YES", "token_id": "<token-id>" },
+        "signal": "IMPLIED_PROBABILITY",
+        "trigger": "CROSS_BELOW",
+        "threshold": 0.3
+      }
+    },
+    {
+      "node_id": "act_stop",
+      "type": "ACTION",
+      "level": 1,
+      "action": { "action_type": "MOVE_TO_WALLET", "allocation_pct": 100, "target": {} }
+    }
+  ],
+  "edges": [
+    { "edge_id": "e1", "from_node_id": "act_buy", "to_node_id": "cond_tp" },
+    { "edge_id": "e2", "from_node_id": "act_buy", "to_node_id": "cond_stop" }
+  ],
+  "decision_groups": [
+    { "group_id": "g_buy", "condition_node_id": "cond_buy", "action_node_ids": ["act_buy"], "level": 0, "mode": "SINGLE" },
+    { "group_id": "g_tp", "condition_node_id": "cond_tp", "action_node_ids": ["act_tp"], "level": 1, "mode": "SINGLE" },
+    { "group_id": "g_stop", "condition_node_id": "cond_stop", "action_node_ids": ["act_stop"], "level": 1, "mode": "SINGLE" }
+  ]
+}
+```
+
 ## The recommended loop
 
 ```bash
@@ -437,11 +565,13 @@ miramarket-cli schema --format=ts
 #    request named may have been substituted or left out, disclosed there.
 miramarket-cli strategies generate "buy YES on <market> below 40c, sell at 70c" --out ./strategy.json --json
 
-# 4. Validate — structural errors and ROI_PCT placement and reach only,
+# 4. Validate — structural errors, ROI_PCT placement and reach, and Limit
+#    condition structure only,
 #    see "what validate checks" above
 miramarket-cli validate ./strategy.json --json
 
-# 5. Preview — no server contact, surfaces fields dropped at import
+# 5. Preview — no server contact, surfaces fields dropped at import, and
+#    lists each Limit condition as the order it places (limit_conditions[])
 miramarket-cli preview ./strategy.json --json
 
 # 6. Post as a demo first if at all unsure, then watch it
@@ -489,6 +619,7 @@ Rules that apply on top of the ones above:
 - **Editing the local file when you meant the posted strategy.** `edit` never reaches the server. A running strategy changes only through `strategies pull` and `strategies update`, and only in its future nodes.
 - **Ignoring `preview` warnings.** Fields like `conjuncts`, `stabilizers`, and `priority_order` pass `validate` but are silently dropped at import; a `PNL_USD` signal is also flagged there (use `ROI_PCT` instead, rule 2).
 - **Converting a percent exit to a price by hand.** "Take profit at +20%" is an `ROI_PCT` condition under the buy. A price you computed from today's quote ignores the real fill and the entry fee.
+- **Authoring a price condition where a limit order was meant.** `IMPLIED_PROBABILITY` `CROSS_BELOW` `0.42` followed by a `BUY` is a market order sent when the price is seen at 42¢. A resting limit order at 42¢ is a Limit condition (rule 16). If `preview` shows an empty `limit_conditions[]`, every trade is a market order.
 - **Using a venue other than `POLYMARKET`, `BASE_STOCKS`, or `HYPERLIQUID`.** These three are the only venues. `validate` rejects any other, including `LIMITLESS`, which older strategy files may still name.
 - **Treating a stock's or perp's price as a probability.** `stocks show`, `stocks history`, `perps show`, and `perps history` report dollars. A `BASE_STOCKS` or `HYPERLIQUID` condition uses `PRICE_USD` with a dollar threshold (rules 14 and 15), never `IMPLIED_PROBABILITY`.
 - **Upper-casing or hand-typing a perp id.** Copy `hl:<COIN>` or `hl:<dex>:<COIN>` exactly as `perps list` prints it, or take the whole block from `perps show`.

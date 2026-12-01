@@ -13,6 +13,7 @@ You can also describe any of these patterns to the [strategy assistant](/strateg
 | --- | --- |
 | Wait for one price | [Wait for a price threshold](#wait-for-a-price-threshold) |
 | Take profit or stop a loss at a percent | [Take profit and stop out by ROI](#take-profit-and-stop-out-by-roi) |
+| Buy and sell at prices you set | [Buy and take profit with limit orders](#buy-and-take-profit-with-limit-orders) |
 | Act at a planned time | [Act at a time](#act-at-a-time) |
 | Divide an amount | [Split between a market and Exit](#split-between-a-market-and-exit) |
 | Keep a position open | [Hold before another check](#hold-before-another-check) |
@@ -44,6 +45,18 @@ Use this when you want to sell a position at a percent gain or loss instead of a
 6. Run a simulation.
 
 Plain meaning: the strategy buys, then sells everything once the position is up 20% or down 10%, whichever comes first. The return is measured from what the buy actually paid, including its trading fee, so on Polymarket a new position starts about 3–4% down. Keep a Polymarket stop at `-8%` or beyond, or it can sell right after the buy. See [ROI Condition](/strategy-builder/conditions#roi-condition).
+
+## Buy and take profit with limit orders
+
+Use this when you want to buy a Polymarket market at a set price or lower, then sell it at a set price or higher, with a stop-loss beside the sell.
+
+1. Add a market action for the side you want to buy. Its details open on the right.
+2. Set **Order type** to **Limit**, then set the **Limit price**, such as `42¢`, and **Expires**.
+3. Drag **Exit** onto the right side of the market node. It becomes a limit sell of that position. Select it and set its **Limit price**, such as `60¢`.
+4. Add a **Price Condition** below the same market node, such as less than `30¢`, with **Exit** after it.
+5. Run a simulation.
+
+Plain meaning: the strategy rests a buy at `42¢`. Once it fills, it rests a sell at `60¢` and watches for `30¢`. If the price reaches `30¢` first, the resting sell is canceled and the position is sold at market. If the buy never fills, nothing is bought. See [Limit orders](/strategy-builder/limit-orders).
 
 ## Continue after a market action
 
