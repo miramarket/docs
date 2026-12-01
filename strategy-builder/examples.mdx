@@ -5,7 +5,7 @@ description: "Start with simple strategy patterns and test each one with Simulat
 
 These examples are starting points, not recommendations. Replace each market and threshold with values you understand, then use **Simulate**. Each sequence is read from left to right or top to bottom on the canvas.
 
-You can also describe any of these patterns to the [strategy assistant](/strategy-builder/assistant), so you do not have to add every node by hand.
+You can also describe these patterns to the [strategy assistant](/strategy-builder/assistant), so you do not have to add every node by hand. The exception is limit orders: the assistant does not create them yet, so you set the order type yourself.
 
 <img src="/images/tutorial/simple-strategy-canvas.webp" alt="Simple price condition followed by a market action on the strategy canvas" />
 
@@ -57,6 +57,8 @@ Use this when you want to buy a Polymarket market at a set price or lower, then 
 5. Run a simulation.
 
 Plain meaning: the strategy rests a buy at `42¢`. Once it fills, it rests a sell at `60¢` and watches for `30¢`. If the price reaches `30¢` first, the resting sell is canceled and the position is sold at market. If the buy never fills, nothing is bought. See [Limit orders](/strategy-builder/limit-orders).
+
+Build this one by hand. The strategy assistant turns a price you name into a **Price Condition** that trades at market, not a limit order. If the assistant built the strategy, select each market action and set **Order type** to **Limit** yourself.
 
 ## Continue after a market action
 
