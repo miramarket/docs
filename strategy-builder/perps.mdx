@@ -87,11 +87,11 @@ Your free balance on Hyperliquid counts as **Cash** in the account menu. A withd
 
 ## Rest an order at your price
 
-A perp action takes an **Order type** like a prediction-market one. Choose **Limit** to leave the order resting on the perp's book at a price you set: a buy spends margin at that price, and a sell placed under an open position is reduce-only and closes it at your price instead of at market.
+A perp action takes an **Order type** like a prediction-market one. Choose **Limit** to rest the order on the perp's book at your price. Opening `LONG` or `SHORT` commits margin; an **Exit** placed below it closes the position at your price instead of at market.
 
 The price is dollars per coin, and the panel shows the perp's own live book beside it: prices in dollars, sizes in coins, and a click on a level sets the price. See [Limit orders](/strategy-builder/limit-orders#polymarket-or-a-perp) for the ticket, the expiry, and the difference between the two venues.
 
-An order that the account cannot back with margin is refused when the run arms it, and that refusal fails the run.
+An order your account cannot back with margin is refused when the order is placed, and the run fails.
 
 ## Simulation and Run Live
 
