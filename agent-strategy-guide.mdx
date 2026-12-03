@@ -181,7 +181,7 @@ A strategy funds its perp legs itself: posting one moves USDC to Hyperliquid on 
 - **A Limit sell cannot be a stop-loss.** It means "this price or higher". Author a stop as a price condition or `ROI_PCT` beside it.
 - **Beside other conditions.** Conditions under one action are alternatives, and the first to fire wins (rule 6). If a sibling such as a stop-loss fires first, the resting order is canceled before the sibling trades, and any part already filled is recorded. If the order fills first, the siblings are skipped.
 - **One order per condition, one Limit condition per action.** Exactly one action (`BUY_MARKET_OUTCOME`, `SELL_MARKET_OUTCOME`, or `MOVE_TO_WALLET`), no `conjuncts`, no `timing`, and at most one Limit condition among the conditions under one action. Chain a second under the first's action instead.
-- **Polymarket only.** `LIMIT_PRICE` on a Hyperliquid perp or a Base stock is rejected. Use a price condition there.
+- **Two venues, two units.** `LIMIT_PRICE` works on Polymarket, where the threshold is a 0-1 price, and on a Hyperliquid perp, where it is dollars per coin (a positive price; `limit.price_from` is rejected there). A Base stock has no resting order and is rejected: use a price condition there.
 
 Part fills decide when a part-filled order counts as done:
 

@@ -25,7 +25,7 @@ Review the action node before you run:
 - The allocation.
 - The order type.
 
-A prediction-market action trades at market unless you change it. Select the node and set **Order type** to **Limit** to rest the order on Polymarket's order book at your price instead. See [Limit orders](/strategy-builder/limit-orders).
+A prediction-market action trades at market unless you change it. Select the node and set **Order type** to **Limit** to rest the order on the book at your price instead: Polymarket's, or a Hyperliquid perp's. See [Limit orders](/strategy-builder/limit-orders).
 
 [Stock](/strategy-builder/markets#tokenized-stocks) cards add a **Buy** action for that stock. [Perp](/strategy-builder/perps) cards add a `LONG` or `SHORT` action with its own leverage setting.
 
@@ -41,7 +41,7 @@ Verify the active window before you run. See [Recurring markets](/strategy-build
 
 - After a market action and a condition, Exit closes that share of the position: a take-profit when the condition waits for a gain, or a stop-loss when it waits for a fall. The condition can be a price, or an [ROI Condition](/strategy-builder/conditions#roi-condition) such as `+20%` or `-10%`. For a perp, it closes the position and returns the margin plus or minus your profit or loss.
 - In a split, Exit keeps that share of the available amount in your wallet instead of trading it.
-- Dropped straight below a Polymarket buy, with no condition between them, Exit becomes a limit sell: it rests on the order book at the price you set and sells when it fills. See [Limit orders](/strategy-builder/limit-orders#add-a-limit-order-below-a-position).
+- Dropped straight below a buy, with no condition between them, Exit becomes a limit sell: it rests on the book at the price you set and sells when it fills. Below a perp position it is reduce-only and closes that position. See [Limit orders](/strategy-builder/limit-orders#add-a-limit-order-below-a-position).
 
 **Sign in** and an Exit action are different:
 
@@ -76,7 +76,7 @@ For a perp, the allocation is the margin. Leverage then multiplies the size of t
 - Start with one root condition or one root market action.
 - Place market actions after the condition they depend on.
 - Add a condition below a market action when the strategy should continue after that action.
-- A market or **Exit** placed straight below a Polymarket market action, with no condition, is a [limit order](/strategy-builder/limit-orders).
+- A market or **Exit** placed straight below a market action, with no condition, is a [limit order](/strategy-builder/limit-orders), on a prediction market or a perp.
 - Use the canvas placement guides when dragging to avoid adding a node in the wrong place.
 
 ## Simulation vs live

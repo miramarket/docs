@@ -85,9 +85,17 @@ You do not need to move money to Hyperliquid yourself. When a strategy needs fun
 
 Your free balance on Hyperliquid counts as **Cash** in the account menu. A withdrawal draws on it automatically, with a small transfer fee taken from the amount. Margin backing an open position is not available until the position is closed.
 
+## Rest an order at your price
+
+A perp action takes an **Order type** like a prediction-market one. Choose **Limit** to leave the order resting on the perp's book at a price you set: a buy spends margin at that price, and a sell placed under an open position is reduce-only and closes it at your price instead of at market.
+
+The price is dollars per coin, and the panel shows the perp's own live book beside it: prices in dollars, sizes in coins, and a click on a level sets the price. See [Limit orders](/strategy-builder/limit-orders#polymarket-or-a-perp) for the ticket, the expiry, and the difference between the two venues.
+
+An order that the account cannot back with margin is refused when the run arms it, and that refusal fails the run.
+
 ## Simulation and Run Live
 
-**Simulate** supports perps. A simulated perp order fills at the midpoint price, with no spread, trading fees, or funding, so a live run can do worse than its simulation. Simulated Polymarket trades, by contrast, do pay the market's trading fee.
+**Simulate** supports market perp orders. A simulated perp order fills at the midpoint price, with no spread, trading fees, or funding, so a live run can do worse than its simulation. A perp [limit order](/strategy-builder/limit-orders) cannot rest in a simulated run: Simulation refuses it and the strategy does not start. Simulated Polymarket trades, by contrast, do pay the market's trading fee.
 
 Live perp trading is not available in some regions, including the United States. Where live trading is unavailable, the run menu shows **Run Live** as disabled and Simulation remains available.
 

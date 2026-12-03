@@ -1,15 +1,30 @@
 ---
 title: "Limit orders"
-description: "Rest an order on a Polymarket order book at your price, and continue the strategy when it fills."
+description: "Rest an order on Polymarket or on a Hyperliquid perp at your price, and continue the strategy when it fills."
 ---
 
-A limit order rests on a Polymarket market's order book at a price you set. It fills at that price or better, or not at all. In a strategy, the steps below a limit order run once it has filled.
+A limit order rests on a market's book at a price you set: on Polymarket, or on a Hyperliquid perp. It fills at that price or better, or not at all. In a strategy, the steps below a limit order run once it has filled.
 
-Limit orders work on Polymarket prediction markets. A [tokenized stock](/strategy-builder/markets#tokenized-stocks) or a [perp](/strategy-builder/perps) always trades at market; use a [Price Condition](/strategy-builder/conditions#price-condition) there.
+Limit orders work on Polymarket prediction markets and on [Hyperliquid perps](/strategy-builder/perps). A [tokenized stock](/strategy-builder/markets#tokenized-stocks) has no resting order, so it always trades at market; use a [Price Condition](/strategy-builder/conditions#price-condition) there.
+
+## Polymarket or a perp
+
+Both venues show the same ticket and the same expiry, and the order rests on the venue's own book. What differs is the price and what the order spends.
+
+| | Polymarket | Hyperliquid perp |
+| --- | --- | --- |
+| Price unit | A 0-1 fraction shown in cents, such as `42¢` | Dollars per coin, such as `$55,000` |
+| Price choice | Your price, the best bid, or the best ask when it is placed | Your price only |
+| The book | Six rows a side, in cents and shares | Six rows a side, in dollars and coins |
+| What a buy spends | Cash, held while the order rests | Margin, held while the order rests |
+| A sell | Sells the shares bought above it | Reduces or closes the position above it |
+| **Simulate** | Fills when the book crosses your price | Refuses a perp limit order |
+
+The book is the venue's live one, and a price you click in it becomes the order's price in that venue's unit.
 
 ## Market order or limit order
 
-Every prediction-market action is one of two order types:
+Every market action, on a prediction market or a perp, is one of two order types:
 
 | Order type | What it does | Use it when |
 | --- | --- | --- |
@@ -20,7 +35,7 @@ A **Price Condition** followed by a market action is not a limit order. "If `YES
 
 ## Make a market action a limit order
 
-Select a prediction-market node on the canvas. Its details open on the right, with an order section under the prices. A market you just added opens its details at once.
+Select a market action on the canvas, a prediction market or a perp. Its details open on the right, with an order section under the prices. A market you just added opens its details at once.
 
 1. Open **Order type** and choose **Limit**.
 2. Set the **Limit price**.
@@ -33,13 +48,13 @@ The node keeps its market card and gains one line above the market's name, such 
 ## Set the price
 
 - **Order book** shows the live book for the outcome the order trades: sellers above, buyers below, and the spread between them. Click a price to use it.
-- **Limit price** shows the best bid and ask, such as `Bid 41¢ • Ask 43¢`. Type a price in cents, to a tenth of a cent, or step it a cent with the minus and plus buttons.
+- **Limit price** shows the price in the venue's own unit. On Polymarket it shows the best bid and ask, such as `Bid 41¢ • Ask 43¢`; type cents, to a tenth of a cent, or step a cent with the minus and plus buttons. On a perp it is **dollars per coin**, such as `$55,000`, and the buttons step the exchange's grid. The exchange keeps five significant figures but always accepts a whole-dollar price.
 
 A buy priced at or above the best ask, or a sell priced at or below the best bid, fills right away like a market order, at your price or better, and pays the taker fee.
 
 ### Price a later order when it is placed
 
-A limit order that waits for a condition is placed later, when the market may have moved. For that order, **Price** offers three choices:
+A limit order that waits for a condition is placed later, when the market may have moved. On Polymarket, **Price** offers three choices. A perp order always needs a price you set, because the server does not read a perp's book for the order:
 
 | Choice | The order's price |
 | --- | --- |
@@ -83,9 +98,9 @@ See [Buy and take profit with limit orders](/strategy-builder/examples#buy-and-t
 
 ## What happens during a run
 
-- **Placing.** When the run reaches a limit order, Miramarket places it on Polymarket for that step's amount. While a buy rests, its cash is committed to the order. While a sell rests, its shares are.
+- **Placing.** When the run reaches a limit order, Miramarket places it on Polymarket or on Hyperliquid, for that step's amount. While a buy rests, its cash is committed to the order. While a perp buy rests, it is the **margin** that is committed, not the notional value: the order's size is the margin times the leverage, divided by the price. While a sell rests, its shares, or on a perp its position, are.
 - **Filling.** When the order has filled, the steps below it start, on what filled.
-- **A partly filled buy** can end early. If the market reaches the price of a sell below it, or the order gets no further fill for 10 minutes, the rest of the buy is canceled and the strategy continues with the shares it has. Your position can be smaller than the order. A buy with nothing filled keeps resting until it expires.
+- **A partly filled buy** can end early, on Polymarket. If the market reaches the price of a sell below it, or the order gets no further fill for 10 minutes, the rest of the buy is canceled and the strategy continues with the shares it has. Your position can be smaller than the order. A buy with nothing filled keeps resting until it expires.
 - **A partly filled sell** keeps resting for the rest.
 - **Ending the run.** When a run ends or you stop it, its resting orders are canceled, and what had already filled is recorded.
 
@@ -97,13 +112,16 @@ While a run is active, you can still change the price and expiry of an order the
 
 ## Simulate a limit order
 
-In a simulated run, a limit order fills in full at its own price when the live order book crosses that price. A live order can fill in parts, later, or not at all, because other orders at the same price are ahead of yours.
+In a simulated run, a Polymarket limit order fills in full at its own price when the live order book crosses that price. A live order can fill in parts, later, or not at all, because other orders at the same price are ahead of yours.
+
+A perp limit order cannot rest in a simulated run. Simulation refuses it, and the strategy does not start.
 
 ## Limits
 
-- Polymarket prediction markets only.
-- The price is between `0.1¢` and `99.9¢`.
+- Polymarket prediction markets and Hyperliquid perps. Tokenized stocks are refused.
+- On Polymarket the price is between `0.1¢` and `99.9¢`. On a perp it is dollars per coin, at the exchange's five significant figures or a whole-dollar price.
 - Polymarket takes orders of at least 5 shares. Miramarket does not start a run whose opening limit buy is smaller, and tells you the starting amount it needs.
+- A perp order that the account cannot back with margin is refused when the run arms it. That refusal fails the run rather than skipping the order.
 - The [strategy assistant](/strategy-builder/assistant) does not create limit orders yet. Set the order type yourself after it builds a strategy.
 
 ## Common mistakes
@@ -113,5 +131,7 @@ In a simulated run, a limit order fills in full at its own price when the live o
 - Using a limit sell as a stop-loss. A limit sell below the current price fills right away.
 - Setting a limit buy above the best ask. It fills at once and pays the taker fee.
 - Choosing **Good 'til canceled** for an order you only want today. Choose **12am PT**.
+- Reading a perp price as cents. `$55,000` is fifty-five thousand dollars per coin, not a fraction.
+- Sizing a perp order by notional. The order spends margin, so `5x` on `$100` of margin rests an order worth `$500` of the coin.
 
 Execution and fills are not guaranteed. Use **Simulate** first, then read the [live-run checklist](/strategy-builder/validation) before **Run Live**.
