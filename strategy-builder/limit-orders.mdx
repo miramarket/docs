@@ -98,7 +98,7 @@ See [Buy and take profit with limit orders](/strategy-builder/examples#buy-and-t
 
 ## What happens during a run
 
-- **Placing.** When the run reaches a limit order, Miramarket places it on Polymarket or on Hyperliquid, for that step's amount. A Polymarket buy commits cash while it rests; a perp entry commits margin, so a `2x` order spends half its value in margin. Leverage multiplies losses as well as gains, and the exchange can liquidate the position before the order fills. A resting sell commits the shares, or the perp position, it sells.
+- **Placing.** When the run reaches a limit order, Miramarket places it on Polymarket or on Hyperliquid, for that step's amount. A Polymarket buy commits cash while it rests; a perp entry commits margin, so a `2x` order spends half its value in margin. Leverage multiplies losses as well as gains, and once a position is open the exchange can liquidate it before a resting closing order fills. A resting sell commits the shares, or the perp position, it sells.
 - **Filling.** When the order has filled, the steps below it start, on what filled.
 - **A partly filled buy** can end early, on Polymarket. If the market reaches the price of a sell below it, or the order gets no further fill for 10 minutes, the rest of the buy is canceled and the strategy continues with the shares it has. Your position can be smaller than the order. A buy with nothing filled keeps resting until it expires.
 - **A partly filled sell** keeps resting for the rest.
