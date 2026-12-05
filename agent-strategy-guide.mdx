@@ -48,16 +48,16 @@ A **CONDITION** node watches a market and fires when a signal crosses a threshol
   watch: { venue: "POLYMARKET" | "BASE_STOCKS" | "HYPERLIQUID", market_id: string, outcome_token: "YES" | "NO" | "LONG" | "SHORT", token_id?: string };
   signal: "IMPLIED_PROBABILITY" | "PRICE_USD" | "ROI_PCT" | "PNL_USD" | "LIMIT_PRICE" | "TIME_SINCE_GROUP_SECONDS" | "TIME_TO_RESOLUTION_SECONDS";
   trigger: "CROSS_ABOVE" | "CROSS_BELOW";
-  threshold: number;   // 0–1 for IMPLIED_PROBABILITY; dollars for PRICE_USD (per share for a stock, mark price for a perp); the order price, strictly between 0 and 1, for LIMIT_PRICE
+  threshold: number;   // 0–1 for IMPLIED_PROBABILITY; dollars for PRICE_USD (per share for a stock, mark price for a perp); the order price for LIMIT_PRICE: strictly between 0 and 1 on POLYMARKET, dollars per coin on a HYPERLIQUID perp
   limit?: {            // LIMIT_PRICE only
     expires_after_seconds?: number;       // at least 60
     expires_at_day_end?: boolean;         // canceled at the next 12am Pacific Time
-    price_from?: "BEST_BID" | "BEST_ASK"; // price read from the order book when the order is placed; threshold is then 0
+    price_from?: "BEST_BID" | "BEST_ASK"; // POLYMARKET only: price read from the order book when the order is placed; threshold is then 0
   };
 }
 ```
 
-A condition with `signal: "LIMIT_PRICE"` is a Limit condition: a resting limit order on Polymarket, not a watched price. See rule 16.
+A condition with `signal: "LIMIT_PRICE"` is a Limit condition: a resting limit order on Polymarket or on a Hyperliquid perp, not a watched price. See rule 16.
 
 An **ACTION** node does something with capital:
 
@@ -156,7 +156,7 @@ miramarket-cli perps positions --json                                 # open pos
 
 A strategy funds its perp legs itself: posting one moves USDC to Hyperliquid on demand. Hyperliquid perps are not available in some regions, including the United States; there, a live `post` of a strategy that opens a perp position is refused with "Hyperliquid perps are not available in your region" (exit `4`).
 
-**16. A limit order is a Limit condition (`signal: "LIMIT_PRICE"`). A price condition followed by a buy is not one.** A Limit condition is a resting limit order on Polymarket's order book. Author it as an ordinary `CONDITION` node with exactly one `ACTION` beneath it in a `SINGLE` group. `threshold` is the order price:
+**16. A limit order is a Limit condition (`signal: "LIMIT_PRICE"`). A price condition followed by a buy is not one.** A Limit condition is a resting limit order on Polymarket's order book or on a Hyperliquid perp's. Author it as an ordinary `CONDITION` node with exactly one `ACTION` beneath it in a `SINGLE` group. `threshold` is the order price, here on Polymarket:
 
 ```json
 "condition": {
@@ -171,17 +171,18 @@ A strategy funds its perp legs itself: posting one moves USDC to Hyperliquid on 
 - **Which one to use.** `IMPLIED_PROBABILITY` `CROSS_BELOW` `0.42` with a `BUY` sends a **market** order when the price is seen at 42¢: it pays the taker fee and can fill worse than 42¢. A Limit condition rests on the book and fills at 42¢ or better, or not at all. Use a Limit condition when the user names a price to trade at ("buy at 42¢", "a limit order at 42", "sell at 60 or better"). Use a price condition when a level is a signal to act on ("buy once it drops under 42%", a stop-loss, an exit on another market). Market orders are the default, and nothing converts a price condition into a limit order for you. Do not use a Limit condition the user did not ask for: an order that never fills leaves the money waiting.
 - **`strategies generate` does not write Limit conditions.** Neither does the MCP tool `strategy_generate`. Author one by hand.
 - **At run time.** When the condition is armed, Miramarket places the order at that price for the action's amount. A buy commits the branch's cash to the order while it rests; a sell commits the shares. The condition is met when the order has finished with a fill, and what is chained under the action then arms as usual, on whatever filled. An order that ends with nothing filled (expired, canceled by the venue, market closed) skips its branch, with reason `limit_unfilled` in the run's `skippedNodes`.
-- **Direction.** A buy uses `CROSS_BELOW` ("this price or lower"). A sell uses `CROSS_ABOVE` ("this price or higher").
-- **`threshold` is the order price,** a fraction strictly between 0 and 1 (`0.42` is 42¢, `0.425` is 42.5¢), not a percent.
+- **Direction.** A buy uses `CROSS_BELOW` ("this price or lower"). A sell uses `CROSS_ABOVE` ("this price or higher"). On a perp the trigger follows the action, not the side: `CROSS_BELOW` over the `BUY_MARKET_OUTCOME` that opens a `LONG` or a `SHORT`, `CROSS_ABOVE` over the exit that closes it. See the perp rule below for what each order does at its price.
+- **`threshold` is the order price, in the venue's unit.** On Polymarket it is a fraction strictly between 0 and 1 (`0.42` is 42¢, `0.425` is 42.5¢), not a percent. On a Hyperliquid perp it is a positive price in dollars per coin (`55000` is $55,000), not a fraction.
 - **`watch` is the trade itself:** the same `venue`, `market_id`, `outcome_token`, and `token_id` as the action's target. For a sell, use those of the position above it.
 - **Expiry.** `limit.expires_after_seconds` (optional, at least 60) cancels the order that long after it is placed. `limit.expires_at_day_end: true` cancels it at the next 12am Pacific Time instead. Set one or the other, never both. With neither, the order is good till canceled: it rests until it fills or the run ends.
-- **`limit.price_from`** (`"BEST_BID"` or `"BEST_ASK"`) takes the order's price from the order book at the moment the order is placed, and `threshold` must then be `0`. Use it for a Limit order that waits on a condition first, where a price fixed in advance may no longer fit the market. `BEST_BID` is the highest bid: a buy joins the queue, a sell fills at once. `BEST_ASK` is the lowest ask: a buy fills at once and never above that price, a sell joins the queue. The price is read once and the order is not moved afterward, so pair it with an expiry. If that side of the book is empty, nothing is placed and the branch is skipped (`limit_unfilled`).
+- **`limit.price_from`** (`"BEST_BID"` or `"BEST_ASK"`, Polymarket only) takes the order's price from the order book at the moment the order is placed, and `threshold` must then be `0`. Use it for a Limit order that waits on a condition first, where a price fixed in advance may no longer fit the market. `BEST_BID` is the highest bid: a buy joins the queue, a sell fills at once. `BEST_ASK` is the lowest ask: a buy fills at once and never above that price, a sell joins the queue. The price is read once and the order is not moved afterward, so pair it with an expiry. If that side of the book is empty, nothing is placed and the branch is skipped (`limit_unfilled`).
 - **A Limit buy needs cash.** Put it at the root, under a cash `HOLD`, or after a sell. It cannot be chained directly under a position. An opening Limit buy must also reach Polymarket's 5-share minimum at its price, after fees, or `validate` rejects it and names the principal it needs.
 - **A Limit sell sells the position it is chained under.** Put it under the `BUY` whose position it sells, directly or under a `HOLD` of that position. Its action is `MOVE_TO_WALLET` or `SELL_MARKET_OUTCOME`, and never sets `whole_position`.
-- **A Limit sell cannot be a stop-loss.** It means "this price or higher". Author a stop as a price condition or `ROI_PCT` beside it.
+- **A Limit sell cannot be a stop-loss.** It means "this price or higher", or "this price or lower" when it closes a `SHORT`. Priced where a stop would sit, it fills at once. Author a stop as a price condition or `ROI_PCT` beside it.
 - **Beside other conditions.** Conditions under one action are alternatives, and the first to fire wins (rule 6). If a sibling such as a stop-loss fires first, the resting order is canceled before the sibling trades, and any part already filled is recorded. If the order fills first, the siblings are skipped.
 - **One order per condition, one Limit condition per action.** Exactly one action (`BUY_MARKET_OUTCOME`, `SELL_MARKET_OUTCOME`, or `MOVE_TO_WALLET`), no `conjuncts`, no `timing`, and at most one Limit condition among the conditions under one action. Chain a second under the first's action instead.
 - **Two venues, two units.** `LIMIT_PRICE` works on Polymarket, where the threshold is a 0-1 price, and on a Hyperliquid perp, where it is dollars per coin (a positive price; `limit.price_from` is rejected there). A Base stock has no resting order and is rejected: use a price condition there.
+- **On a perp, the side decides what the order does at its price.** An order that opens a `LONG` buys at the threshold or lower, so price it below the mark to rest. An order that opens a `SHORT` sells at the threshold or higher, so price it above the mark. The exit under a `LONG` sells at the threshold or higher: a take-profit sits above the entry. The exit under a `SHORT` buys back at the threshold or lower: a take-profit sits **below** the entry. An order priced on the other side of the mark fills at once, as a taker. A perp entry commits margin, not cash for the full position (rule 15).
 
 Part fills decide when a part-filled order counts as done:
 
@@ -190,7 +191,8 @@ Part fills decide when a part-filled order counts as done:
 - **A part-filled sell keeps resting.** A stop beside it stays armed. If the stop fires first, the resting sell is canceled and the stop sells what is left.
 - **A sell placed after its buy was ended early can trade at once,** as a taker: at its price or better, with the taker fee.
 - **When the run is exited or fails,** every resting order is canceled and what had filled is recorded.
-- **Simulated runs fill whole.** A simulated order (`--demo`) fills entirely at its own price when the live book crosses it.
+- **Simulated runs fill whole, on Polymarket.** A simulated Polymarket order (`--demo`) fills entirely at its own price when the live book crosses it.
+- **A perp Limit condition cannot be simulated.** A simulated run that reaches one fails with "A simulated run cannot rest a Hyperliquid perp limit order; run this strategy live." Do not post such a strategy with `--demo` (MCP: `strategy_post` with `mode: "demo"`), and do not promise the user a simulation of it. Check it with `validate`, read the perp's mark price with `perps show` to confirm which side of the market each order rests on, and tell the user it can only run live.
 
 `validate` enforces every structural rule above, and posting refuses the same strategies with code `LIMIT_CONDITION_INVALID`. It cannot tell that a price condition should have been a limit order, or the reverse. `preview` lists each Limit condition under `limit_conditions[]` as the order it places ("Limit buy YES at 42c, good for 1d"), and `strategies show` reports the run's orders under `limitOrders[]` ("resting, 40 of 100 filled @ 0.42").
 

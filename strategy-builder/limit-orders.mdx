@@ -16,8 +16,8 @@ Both venues show the same ticket and the same expiry, and the order rests on the
 | Price unit | A 0-1 fraction shown in cents, such as `42¢` | Dollars per coin, such as `$55,000` |
 | Price choice | Your price, the best bid, or the best ask when it is placed | Your price only |
 | The book | Six rows a side, in cents and shares | Six rows a side, in dollars and coins |
-| What a buy spends | Cash, held while the order rests | Margin, held while the order rests |
-| A sell | Sells the shares bought above it | Reduces or closes the position above it |
+| Opening order | A buy, at your price or lower. It holds cash while it rests | A `LONG` buys at your price or lower; a `SHORT` sells at your price or higher. It holds margin while it rests |
+| Closing order | Sells the shares bought above it, at your price or higher | Closes the position above it: a `LONG` at your price or higher, a `SHORT` at your price or lower |
 | **Simulate** | Fills when the book crosses your price | Refuses a perp limit order |
 
 The book is the venue's live one, and a price you click in it becomes the order's price in that venue's unit.
@@ -50,7 +50,7 @@ The node keeps its market card and gains one line above the market's name, such 
 - **Order book** shows the live book for the outcome the order trades: sellers above, buyers below, and the spread between them. Click a price to use it.
 - **Limit price** shows the price in the venue's own unit. On Polymarket it shows the best bid and ask, such as `Bid 41¢ • Ask 43¢`; type cents, to a tenth of a cent, or step a cent with the minus and plus buttons. On a perp it is dollars per coin, such as `$55,000`, and the buttons step to the next allowed price.
 
-A buy priced at or above the best ask, or a sell priced at or below the best bid, fills right away like a market order, at your price or better, and pays the taker fee.
+A buy priced at or above the best ask, or a sell priced at or below the best bid, fills right away like a market order, at your price or better, and pays the taker fee. On a perp, opening a `SHORT` is a sell and closing one is a buy.
 
 ### Price a later order when it is placed
 
@@ -87,7 +87,9 @@ A step can have one limit order resting below it. Add a second limit order below
 
 ## Take profit with a limit sell
 
-A limit sell below a buy is a take-profit that rests on the book: "sell at `60¢` or higher." It waits for a higher price, so it cannot be a stop-loss.
+A limit sell below a buy is a take-profit that rests on the book: "sell at `60¢` or higher." It waits for a higher price, so it cannot be a stop-loss. The same holds for an **Exit** below a perp `LONG`.
+
+A `SHORT` gains when the price falls, so its take-profit is the other way around. An **Exit** straight below a `SHORT` buys the position back at your price or lower: set it **below** the entry price, such as `$50,000` under a short opened at `$55,000`. Set above the current price, it fills right away, so it cannot be a stop-loss either.
 
 For a stop-loss, add a **Price Condition** or an [ROI Condition](/strategy-builder/conditions#roi-condition) below the same buy, with **Exit** after it. Whichever is reached first runs:
 
@@ -128,7 +130,7 @@ A perp limit order cannot rest in a simulated run. Simulation refuses it, and th
 
 - Expecting a limit order to fill. If the market never trades at your price, the strategy waits, or the order expires and its branch is skipped.
 - Using a **Price Condition** when you want a price guarantee. It triggers a market order.
-- Using a limit sell as a stop-loss. A limit sell below the current price fills right away.
+- Using a limit sell as a stop-loss. A limit sell below the current price fills right away, and so does a limit **Exit** of a `SHORT` above it.
 - Setting a limit buy above the best ask. It fills at once and pays the taker fee.
 - Choosing **Good 'til canceled** for an order you only want today. Choose **12am PT**.
 - Reading a perp price as cents. `$55,000` is fifty-five thousand dollars per coin, not a fraction.
