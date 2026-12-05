@@ -1,0 +1,117 @@
+---
+title: "Limit orders"
+description: "Rest an order on a Polymarket order book at your price, and continue the strategy when it fills."
+---
+
+A limit order rests on a Polymarket market's order book at a price you set. It fills at that price or better, or not at all. In a strategy, the steps below a limit order run once it has filled.
+
+Limit orders work on Polymarket prediction markets. A [tokenized stock](/strategy-builder/markets#tokenized-stocks) or a [perp](/strategy-builder/perps) always trades at market; use a [Price Condition](/strategy-builder/conditions#price-condition) there.
+
+## Market order or limit order
+
+Every prediction-market action is one of two order types:
+
+| Order type | What it does | Use it when |
+| --- | --- | --- |
+| **Market** | Trades right away at the prices on the book. It pays the market's taker fee and can fill at a worse price than the one displayed. | Getting the trade done matters more than its exact price. |
+| **Limit** | Rests on the book at your price until someone trades with it. An order that fills while it rests does not pay the taker fee. It may never fill. | You have a price to trade at, and you can wait. |
+
+A **Price Condition** followed by a market action is not a limit order. "If `YES` is less than `42¢`, buy" sends a market order once the price is seen at `42¢`, and it can fill above `42¢`. A limit buy at `42¢` never pays more than `42¢`.
+
+## Make a market action a limit order
+
+Select a prediction-market node on the canvas. Its details open on the right, with an order section under the prices. A market you just added opens its details at once.
+
+1. Open **Order type** and choose **Limit**.
+2. Set the **Limit price**.
+3. Choose when the order **Expires**.
+
+Choose **Market** to turn it back. You can change the order type of a buy at the start of a strategy and of a buy after a condition.
+
+The node keeps its market card and gains one line above the market's name, such as `Limit buy at 42¢, good 'til canceled`. You set the price and expiry in the details panel, not on the card.
+
+## Set the price
+
+- **Order book** shows the live book for the outcome the order trades: sellers above, buyers below, and the spread between them. Click a price to use it.
+- **Limit price** shows the best bid and ask, such as `Bid 41¢ • Ask 43¢`. Type a price in cents, to a tenth of a cent, or step it a cent with the minus and plus buttons.
+
+A buy priced at or above the best ask, or a sell priced at or below the best bid, fills right away like a market order, at your price or better, and pays the taker fee.
+
+### Price a later order when it is placed
+
+A limit order that waits for a condition is placed later, when the market may have moved. For that order, **Price** offers three choices:
+
+| Choice | The order's price |
+| --- | --- |
+| **Set price** | The price you set now. |
+| **Best bid** | The highest bid on the book when the order is placed. A buy joins the queue there. A sell fills at once. |
+| **Best ask** | The lowest ask on the book when the order is placed. A buy fills at once, at that price or better. A sell joins the queue. |
+
+The price is read once, when the order is placed, and the order does not move afterward. If that side of the book is empty at that moment, the order is not placed and its branch is skipped.
+
+## Choose when it expires
+
+| **Expires** | What happens |
+| --- | --- |
+| **Good 'til canceled** | The order rests until it fills or the run ends. |
+| **12am PT** | The order is canceled at the next midnight Pacific Time after it is placed. |
+
+An order that ends with nothing filled skips its branch: the steps below it do not run, and its funds return to the strategy.
+
+## Add a limit order below a position
+
+Drag a market, or **Exit**, onto the right side of a market node. It goes straight below that node with no condition between them, and it is always a limit order, because its price is all it waits for.
+
+| You add | Below | You get |
+| --- | --- | --- |
+| The same outcome, or **Exit** | A buy | A limit sell of that position. |
+| Another market, or the other side | A buy | A limit buy of the new market. The position above is sold at market when the run reaches this step, then the buy rests at its price. |
+| A market | A step that holds cash, such as an **Exit** | A limit buy. |
+
+A step can have one limit order resting below it. Add a second limit order below the first one. To trade at market below a position instead, put a condition before the action.
+
+## Take profit with a limit sell
+
+A limit sell below a buy is a take-profit that rests on the book: "sell at `60¢` or higher." It waits for a higher price, so it cannot be a stop-loss.
+
+For a stop-loss, add a **Price Condition** or an [ROI Condition](/strategy-builder/conditions#roi-condition) below the same buy, with **Exit** after it. Whichever is reached first runs:
+
+- If the stop is reached first, the resting sell is canceled, and the stop sells what is left at market.
+- If the limit sell fills first, the stop is skipped.
+
+See [Buy and take profit with limit orders](/strategy-builder/examples#buy-and-take-profit-with-limit-orders).
+
+## What happens during a run
+
+- **Placing.** When the run reaches a limit order, Miramarket places it on Polymarket for that step's amount. While a buy rests, its cash is committed to the order. While a sell rests, its shares are.
+- **Filling.** When the order has filled, the steps below it start, on what filled.
+- **A partly filled buy** can end early. If the market reaches the price of a sell below it, or the order gets no further fill for 10 minutes, the rest of the buy is canceled and the strategy continues with the shares it has. Your position can be smaller than the order. A buy with nothing filled keeps resting until it expires.
+- **A partly filled sell** keeps resting for the rest.
+- **Ending the run.** When a run ends or you stop it, its resting orders are canceled, and what had already filled is recorded.
+
+### See what an order has filled
+
+Select the order's card during or after a live run. The details panel lists the run's orders on that market under **Limit orders**. Each one shows its state, such as **Resting on the book**, **Filled**, **Cancelled**, or **Expired**, with the shares **Filled** and **Unfilled**.
+
+While a run is active, you can still change the price and expiry of an order the run has not reached. Open the strategy from **Strategies** and select **Edit**. See [While a run is active](/strategy-builder/run-simulation-live#while-a-run-is-active).
+
+## Simulate a limit order
+
+In a simulated run, a limit order fills in full at its own price when the live order book crosses that price. A live order can fill in parts, later, or not at all, because other orders at the same price are ahead of yours.
+
+## Limits
+
+- Polymarket prediction markets only.
+- The price is between `0.1¢` and `99.9¢`.
+- Polymarket takes orders of at least 5 shares. Miramarket does not start a run whose opening limit buy is smaller, and tells you the starting amount it needs.
+- The [strategy assistant](/strategy-builder/assistant) does not create limit orders yet. Set the order type yourself after it builds a strategy.
+
+## Common mistakes
+
+- Expecting a limit order to fill. If the market never trades at your price, the strategy waits, or the order expires and its branch is skipped.
+- Using a **Price Condition** when you want a price guarantee. It triggers a market order.
+- Using a limit sell as a stop-loss. A limit sell below the current price fills right away.
+- Setting a limit buy above the best ask. It fills at once and pays the taker fee.
+- Choosing **Good 'til canceled** for an order you only want today. Choose **12am PT**.
+
+Execution and fills are not guaranteed. Use **Simulate** first, then read the [live-run checklist](/strategy-builder/validation) before **Run Live**.

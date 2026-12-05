@@ -21,6 +21,8 @@ When a buy depends on whether something happens, such as "If the Fed cuts in Dec
 
 Give an exit as a profit or loss in percent, such as "take profit at +20% and stop at -10%" or "sell once I'm up 15%", and the assistant adds an [ROI Condition](/strategy-builder/conditions#roi-condition), which measures it from what the buy actually paid. Give it as a price, such as "sell at 70¢", and it uses that price. A move in the price, such as "close it if BTC drops 5%", is a price level worked out from the price when the strategy is built. If a take-profit could never be reached, such as `+30%` on a share bought at `85¢` (it would need more than `$1`), the assistant leaves it out and says why.
 
+The assistant does not create [limit orders](/strategy-builder/limit-orders) yet. A price you name, such as "buy below 40¢", becomes a Price Condition that buys at market once the price is seen there. To rest an order at that price instead, open the strategy on the canvas, select the market node, and set **Order type** to **Limit**. The assistant can explain a strategy that has a limit order.
+
 You do not have to give an exit. A prediction market bought with no exit is held until it resolves. A perp or a stock with no exit is closed as soon as the run completes, which is right after the buy, so to hold one, give it a deadline ("until Dec 5"), a stop, or a take-profit.
 
 The chatbox suggests a few sample prompts to start from. Click one to send it.

@@ -114,6 +114,8 @@ miramarket-cli strategies watch <strategyId>
 
 Add `--demo` to `post` to simulate a run instead of using real funds.
 
+A strategy file can hold [limit orders](/strategy-builder/limit-orders) on Polymarket: a condition with `"signal": "LIMIT_PRICE"` rests an order on the order book at your price, and what follows runs when it fills. `preview` reads each one back as an order, and `strategies show` reports how much has filled. See rule 16 of the [agent strategy guide](/agent-strategy-guide.md).
+
 A live run starts right away when it fits within the login's budget, counting the live runs it already has in the market. A run beyond the budget is saved but does not start. It waits for you to choose **Approve** on **Connected agents**, and `post` prints the command that reports where it stands:
 
 ```bash
@@ -138,7 +140,7 @@ miramarket-cli preview ./fed.json
 miramarket-cli post ./fed.json --demo
 ```
 
-It works for tokenized stocks and perps too, in dollars: `"buy TSLA if it crosses $400, sell at $450"` or `"go 3x short on ETH, close it if it rises above $4,200"`. You can also describe a news situation instead of a trade, such as `"build a strategy around this week's Fed meeting"`: the CLI researches the news and the markets it moves first, and prints a short note on why it chose them. Generated strategies use two venues by default: a trade you name on one venue gets a related position on another for 30% of the budget, which the notices name. Say "just" or "only" in the description to keep one venue ([details](/strategy-builder/assistant#strategies-use-more-than-one-venue)). To change a generated file, describe the change: `miramarket-cli strategies generate "also sell everything below 30 cents" --strategy ./fed.json --out ./fed.json`.
+It works for tokenized stocks and perps too, in dollars: `"buy TSLA if it crosses $400, sell at $450"` or `"go 3x short on ETH, close it if it rises above $4,200"`. You can also describe a news situation instead of a trade, such as `"build a strategy around this week's Fed meeting"`: the CLI researches the news and the markets it moves first, and prints a short note on why it chose them. Generated strategies use two venues by default: a trade you name on one venue gets a related position on another for 30% of the budget, which the notices name. Say "just" or "only" in the description to keep one venue ([details](/strategy-builder/assistant#strategies-use-more-than-one-venue)). `strategies generate` does not write limit orders: a price you name becomes a price condition that trades at market. To change a generated file, describe the change: `miramarket-cli strategies generate "also sell everything below 30 cents" --strategy ./fed.json --out ./fed.json`.
 
 ## Everyday commands
 

@@ -211,7 +211,7 @@ See [/agent-strategy-guide.md](/agent-strategy-guide.md) for the JSON format its
 
 ### `miramarket-cli schema [--format=ts|json|markdown]`
 
-Prints the strategy schema — `ts` for TypeScript types, `json` for a JSON Schema document, `markdown` for a prose authoring guide with worked examples.
+Prints the strategy schema — `ts` for TypeScript types, `json` for a JSON Schema document, `markdown` for a prose authoring guide with worked examples. Every format lists the `LIMIT_PRICE` signal and its `limit` fields: a Limit condition, which is a resting limit order on Polymarket (rule 16 of the [agent strategy guide](/agent-strategy-guide.md)).
 
 ### `miramarket-cli strategies generate [prompt] [flags]`
 
@@ -273,7 +273,7 @@ Exit codes: `0` for every `result`, `3` auth error, `4` generation failed, `5` b
 
 ### `miramarket-cli validate <file> [--json]`
 
-Validates a strategy JSON file's structure, including where each `ROI_PCT` condition sits (under the `BUY` it measures, watching that `BUY`'s token). Once the structure is valid, it also refuses an `ROI_PCT` take-profit that no price can reach, judged from the token's best ask now, or from the level of the price condition the buy waits on when that is its only condition and it watches the same token (a buy behind any other condition, or a token it cannot price within 5 seconds, is not judged); see rule 2 of the [agent strategy guide](/agent-strategy-guide.md). Exit `0` valid, `2` validation errors, `5` bad input (missing file, malformed JSON).
+Validates a strategy JSON file's structure, including where each `ROI_PCT` condition sits (under the `BUY` it measures, watching that `BUY`'s token). Once the structure is valid, it also refuses an `ROI_PCT` take-profit that no price can reach, judged from the token's best ask now, or from the level of the price condition the buy waits on when that is its only condition and it watches the same token (a buy behind any other condition, or a token it cannot price within 5 seconds, is not judged); see rule 2 of the [agent strategy guide](/agent-strategy-guide.md). It also enforces the structure of each Limit condition (`signal: "LIMIT_PRICE"`): Polymarket only, a price strictly between 0 and 1, exactly one buy or sell of its own market and token, `CROSS_BELOW` for a buy and `CROSS_ABOVE` for a sell, one Limit condition under an action, and an opening Limit buy that reaches the venue's 5-share minimum (rule 16). It cannot tell that a price condition should have been a limit order. Exit `0` valid, `2` validation errors, `5` bad input (missing file, malformed JSON).
 
 ```json
 {
@@ -297,6 +297,18 @@ A warning does not fail the command, because the price can move before the buy f
 ### `miramarket-cli preview <file> [--json]`
 
 Summarizes a strategy without contacting the server — node/edge counts, required principal, and `warnings[]` for anything that will be silently dropped or misbehave at import, including any `PNL_USD` condition (compared as a raw value). `ROI_PCT` is not warned on: Miramarket arms it from the real fill of the `BUY` above it.
+
+`limit_conditions[]` lists each Limit condition as the order it places. It is empty for a strategy that trades at market only. A price condition followed by a buy is not listed: that is a market order.
+
+| Field | Meaning |
+| --- | --- |
+| `node_id` | The condition node. |
+| `side` | `buy` or `sell`. |
+| `price` | The order price, 0–1. `0` when `price_from` is set. |
+| `expires_after_seconds` | Seconds the order rests, or `null`. |
+| `expires_at_day_end` | `true` when the order is canceled at the next 12am Pacific Time. With neither expiry, the order is good till canceled. |
+| `price_from` | `"BEST_BID"` or `"BEST_ASK"` for an order priced from the book when it is placed, else `null`. |
+| `text` | One line, such as `Limit buy YES at 42c, good for 1d`. |
 
 ### `miramarket-cli edit <file> [flags]`
 
@@ -632,7 +644,7 @@ Each perp order needs at least `$10` of position size (margin times leverage), c
 
 ### `miramarket-cli trade [flags]`
 
-Places a CLOB limit order directly — for manual/tactical orders, not strategy automation (use `post` under [Strategy authoring commands](#strategy-authoring-commands) for that). Requires authentication and `--confirm`.
+Places a CLOB limit order directly — for manual/tactical orders, not strategy automation (use `post` under [Strategy authoring commands](#strategy-authoring-commands) for that). Requires authentication and `--confirm`. For a limit order that is a step of a strategy, where what follows runs on its fill, author a Limit condition instead: rule 16 of the [agent strategy guide](/agent-strategy-guide.md).
 
 **Needs the Place orders and bridge switch.** Each buy must cost (price x size, in USDC) no more than the login's budget, or it exits `3` before anything is signed; sells are never capped. A budget raised on Connected agents applies at once.
 
@@ -691,6 +703,29 @@ Each entry in `openPositions[]` has its own `valueUsd`, `unrealizedPnlUsd`, and 
 
 After a partial exit, a position keeps its full cost until it closes, so `unrealizedPnlUsd` also counts what the exits already returned (`openPositions[].bankedProceedsUsd`). For example, with ten shares bought for $100, five sold for $50, and the five left worth $10 each, `unrealizedPnlUsd` is $0, not -$50. A perp's figure covers only the size still held.
 
+### A run's limit orders
+
+`strategies show` also returns `limitOrders[]`: the latest run's Limit conditions as orders on Polymarket. It is empty for a strategy with no Limit condition, or with no run yet.
+
+| Field | Meaning |
+| --- | --- |
+| `conditionNodeKey`, `actionNodeKey` | The Limit condition and its action. |
+| `side` | `buy` or `sell`. |
+| `limitPrice` | The order price, 0–1. |
+| `shares`, `filledShares` | The order's size and how much of it has filled. |
+| `status` | `placing`, `resting`, `filled`, `cancelled`, `expired`, or `failed`. |
+| `expiresAt` | ISO time, or `null`. |
+| `message` | Why the order ended, when it ended without filling. |
+| `summary` | One line, such as `resting, 40 of 100 filled @ 0.42`. |
+
+```json
+"limitOrders": [
+  { "conditionNodeKey": "cond_buy", "actionNodeKey": "act_buy", "side": "buy", "limitPrice": 0.42, "shares": 100, "filledShares": 40, "status": "resting", "expiresAt": null, "summary": "resting, 40 of 100 filled @ 0.42" }
+]
+```
+
+A resting buy commits its cash to the order, and a resting sell its shares. An order that ends with nothing filled skips its branch: `--verbose` shows it in `skippedNodes` with reason `limit_unfilled`. These are a strategy's own orders. An order placed with `trade --order-type GTC` is separate: use `order status` and `order cancel` for it.
+
 ### `strategies watch <strategyId> [flags]`
 
 | Flag | Description |
@@ -706,6 +741,8 @@ After a partial exit, a position keeps its full cost until it closes, so `unreal
 ```bash
 miramarket-cli strategies watch <strategyId> --events --timeout 600
 ```
+
+The final envelope carries `limitOrders[]`, the same rows as `strategies show`: where the run's limit orders stood when the watch ended.
 
 ### Editing a running strategy
 

@@ -10,6 +10,7 @@ Use this glossary when a word in the builder is unfamiliar.
 | Action | A node that tells the strategy what to do after a condition continues. |
 | Allocation | The percentage of the available amount assigned to an action. Actions in one split must total `100%`. |
 | Builder | The canvas workspace at `app.miramarket.org/builder`, where you build a strategy node by node. |
+| Best bid and best ask | The highest price a buyer is offering and the lowest price a seller is asking on a market's order book. |
 | Canvas | The workspace where strategy nodes and their order appear. |
 | Cash | The money in your account that is not committed to a running strategy, including your free balance on Hyperliquid. |
 | Close time | The time when a market stops accepting activity. It can differ from the time the market resolves. |
@@ -20,14 +21,18 @@ Use this glossary when a word in the builder is unfamiliar.
 | Hold | A **Utils** action that keeps the current position open and can continue to a child condition. |
 | Home page | The page at `app.miramarket.org`, with the strategy assistant's chatbox and featured strategies. |
 | Leverage | A multiplier on a perp position's size. `3x` turns `$100` of margin into a `$300` position, and multiplies gains and losses. |
+| Limit order | An order that rests on a Polymarket market's order book at a price you set and fills at that price or better, or not at all. The strategy continues when it fills. |
 | Liquidation | When the exchange closes a leveraged perp position because the price moved too far against it, losing the margin backing it. |
 | `LONG` | The perp side that gains when the price rises. |
 | Market | A prediction market question, a named outcome within a market card, a tokenized stock, or a perp. |
 | Market action | An action that buys the selected `YES` or `NO` side of a market outcome, buys a tokenized stock, or opens a perp position. |
+| Market order | An order that trades right away at the prices on the order book. It is the default order type. |
 | Miramarket | The product for building and running trading strategies. |
 | NegRisk market | A grouped event with mutually exclusive named outcomes. Select one named outcome, then choose its `YES` or `NO` side. |
 | Named outcome | A specific option inside a multi-outcome market card, such as a team or person. |
 | New Strategy | The canvas button that starts a fresh strategy draft. |
+| Order book | A market's list of resting buy and sell orders, by price. |
+| Order type | **Market** or **Limit**, set in a prediction-market node's details. |
 | Outcome | A possible result or named option in a market. |
 | Perp | A perpetual future on Hyperliquid. It tracks an asset's price in dollars, never expires, and can be traded `LONG` or `SHORT` with leverage. |
 | Polymarket | The prediction market venue currently supported by Miramarket. |

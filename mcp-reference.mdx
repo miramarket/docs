@@ -100,6 +100,21 @@ One strategy: its nodes, status, principal (`initialPrincipalUsd`), runs, and `u
 
 Each run's `realizedPnlUsd` covers closed positions only. What it still holds is in `openPositions`, each with `valueUsd`, `unrealizedPnlUsd`, and `valuedAt` (`"mark"` for the last polled price, `"cost"` when no price has been read yet), totalled in `openValueUsd` and `unrealizedPnlUsd`. Do not value an open position from its cost alone: a fresh buy is worth about what it cost, not $0.
 
+A condition node whose `conditionOperator` is `"limit"` is a Limit condition: a resting limit order on Polymarket at `conditionValue` cents for the one action under it, not a price being watched. For a strategy with one, `limitOrders` lists the latest run's orders:
+
+| Field | Meaning |
+| --- | --- |
+| `conditionNodeKey`, `actionNodeKey` | The Limit condition and its action. |
+| `side` | `buy` or `sell`. |
+| `limitPrice` | The order price, 0–1. |
+| `shares`, `filledShares` | The order's size and how much of it has filled. |
+| `status` | `placing`, `resting`, `filled`, `cancelled`, `expired`, or `failed`. |
+| `expiresAt` | ISO time, or `null`. |
+| `message` | Why the order ended, when it ended without filling. |
+| `summary` | One line, such as `resting, 40 of 100 filled @ 0.42`. |
+
+An order that ends with nothing filled skips its branch (`skippedNodes` reason `limit_unfilled`).
+
 | Input | Type | |
 | --- | --- | --- |
 | `strategyId` | string | Required. From `strategies_list` or `strategy_post`. |
@@ -121,6 +136,7 @@ In strategy JSON:
 - A Polymarket buy targets `{ venue: "POLYMARKET", market: { market_id, outcome_token: "YES" or "NO", token_id } }` with that side's `token_id`. An `IMPLIED_PROBABILITY` threshold is that side's price, from 0 to 1.
 - A perp's `market_id` and `token_id` are both the row's `market_id`, `outcome_token` is `"LONG"` or `"SHORT"`, and `leverage` (a whole number up to `max_leverage`) sits on the action target. A condition on it is `PRICE_USD` in mark-price dollars.
 - A stock's `venue` is `"BASE_STOCKS"`, `market_id` and `token_id` are both its `address`, and `outcome_token` is `"LONG"`.
+- A limit order on Polymarket is a Limit condition: a `CONDITION` node with `"signal": "LIMIT_PRICE"` and exactly one buy or sell under it. It rests an order on the order book at `threshold` (the price, strictly between 0 and 1) and is met when the order fills. `condition.limit` sets its expiry (`expires_after_seconds`, at least 60, or `expires_at_day_end: true` for the next 12am Pacific Time) or takes its price from the book when it is placed (`price_from`: `"BEST_BID"` or `"BEST_ASK"`, with `threshold` 0). A price condition followed by a buy is not a limit order: it sends a market order when the price is seen there. `strategy_guide` topic `"json"` has the rules and a worked example, and topic `"design"` says when to use one.
 
 ### `strategy_guide`
 
@@ -131,6 +147,8 @@ How to design a strategy, or write its request or JSON. Returns text.
 | `topic` | `"design"`, `"prompt"`, or `"json"` | Required. `"design"`: how Miramarket's research designs a strategy (the market lookups, the rules and checks it works under, and how each shape is written as JSON), for designing one yourself when the user asks you to. `"prompt"`: how to write a precise request for `strategy_generate` after your own research. `"json"`: the strategy shape and the rules to follow when writing it yourself. |
 
 You do not need it to pass the user's own words to `strategy_generate`.
+
+`strategy_generate` does not build Limit conditions (resting limit orders). A price the user names becomes a price condition that trades at market. For a limit order, write the JSON yourself when the user asks you to, or tell the user they can set **Order type** to **Limit** on the market node in the builder.
 
 ### `strategy_generate`
 
@@ -184,7 +202,7 @@ Checks a strategy JSON with the same validator `strategy_post` uses.
 | --- | --- | --- |
 | `strategy` | object | Required. |
 
-Returns `{ "valid": boolean, "errors": string[], "warnings": string[] }`. Besides the structure, it refuses an `ROI_PCT` take-profit no price can reach, judged from the token's best ask now, or from the level of the price condition the buy waits on when that is its only condition and it watches the same token (a buy behind any other condition is not judged): for example `+20%` on a share that costs `0.90` would need `1.08`. Lower the take-profit or leave it out, and tell the user why. `warnings` lists each entry buy under Polymarket's minimum order at the price now ($1, and the market's minimum size, 5 shares unless its order book says otherwise), with what the buy gets and what the venue needs. A warning does not make the strategy invalid, because the price can move before the buy fires: raise the principal or that buy's allocation, and tell the user. Only the buys a run opens with are judged; perps and stocks are not.
+Returns `{ "valid": boolean, "errors": string[], "warnings": string[] }`. Besides the structure, it refuses an `ROI_PCT` take-profit no price can reach, judged from the token's best ask now, or from the level of the price condition the buy waits on when that is its only condition and it watches the same token (a buy behind any other condition is not judged): for example `+20%` on a share that costs `0.90` would need `1.08`. Lower the take-profit or leave it out, and tell the user why. It also enforces a Limit condition's rules: Polymarket only, one action, the trade's own market and token, `CROSS_BELOW` for a buy and `CROSS_ABOVE` for a sell, no AND clauses, `timing`, or `whole_position`, one Limit condition under an action, and an opening Limit buy that reaches the venue's 5-share minimum. `strategy_post` refuses the same strategies with code `LIMIT_CONDITION_INVALID`. `warnings` lists each entry buy under Polymarket's minimum order at the price now ($1, and the market's minimum size, 5 shares unless its order book says otherwise), with what the buy gets and what the venue needs. A warning does not make the strategy invalid, because the price can move before the buy fires: raise the principal or that buy's allocation, and tell the user. Only the buys a run opens with are judged; perps and stocks are not.
 
 Passing does not mean the strategy does what was intended; `strategy_guide` topic `"json"` lists the mistakes it cannot catch.
 
@@ -279,7 +297,7 @@ Agents cannot withdraw or move funds out of the account. Call this when the user
 Hosts that support MCP Apps, such as Claude and ChatGPT, render the card inline:
 
 - **While it builds:** a `working` answer carries `structuredContent.job`, and the card shows the steps and follows the build itself until the strategy comes, in one panel. `strategy_generate_status` has no card of its own.
-- **The strategy:** one step card per condition or order, indented under the step it follows, with the market's picture and side, the total, how it runs, and the notes. A researched build also shows **What it read**, its newest headlines.
+- **The strategy:** one step card per condition or order, indented under the step it follows, with the market's picture and side, the total, how it runs, and the notes. A Limit condition reads as an order, such as "Limit buy fills at 42c", never as a price crossing. A researched build also shows **What it read**, its newest headlines.
 - **Running it:** an amount (at least `$5`) and a **Simulate** / **Run Live** button. **Simulate** calls `strategy_post` with `mode: "demo"`. **Run Live** asks the user once more in the card, saves a draft, and calls `strategy_start_live`; a start beyond the budget shows the approval link. The card calls these tools through the host and tells you what the user did.
 - **Open in Miramarket:** a built strategy's link opens it, unsaved, in the builder; a saved one's opens its page in the app.
 
