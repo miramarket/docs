@@ -16,7 +16,7 @@ Nodes are the building blocks on your canvas. Conditions decide when a strategy 
 | **Time Condition** | Condition | **Condition** tab | A strategy should continue before close or at a chosen time. | A market and either a before-close offset or date and time. |
 | **Resolution** | Condition | **Condition** tab | The next step depends on how a market resolves. | The market and the result to follow. |
 | Market action | Action | **Market** tab | You want to buy a market side, a stock, or open a perp position. | The outcome and `YES` or `NO`, the stock, or the perp and `LONG` or `SHORT`, plus the allocation. |
-| Limit order | Order type | The market details panel, under **Order type** | You want to buy or sell a Polymarket market at a set price or better. | The limit price and when the order expires. |
+| Limit order | Order type | The market details panel, under **Order type** | You want to buy or sell a Polymarket market, or rest an order on a Hyperliquid perp, at a set price or better. | The limit price and when the order expires. |
 | **Exit** | Action | **Condition** tab, under **Utils** | You want to move funds out of a position and back to your wallet. | The allocation. |
 | **Hold** | Action | **Condition** tab, under **Utils** | You want to keep the current market position open or leave funds where they are. | The allocation and what you want to hold. |
 
@@ -52,6 +52,7 @@ Read [Conditions](/strategy-builder/conditions) for setup details.
 | --- | --- | --- |
 | Enter a prediction-market position | Market action | "Buy `YES` on the selected outcome." |
 | Buy or sell a Polymarket market at a set price | Market action with **Order type** set to **Limit** | "Buy `YES` at `42¢` or lower." |
+| Rest a perp order at a set price | A perp action with **Order type** set to **Limit** | "Open a `LONG` on BTC at `$55,000`." |
 | Buy a tokenized stock | Market action | "Buy TSLA." |
 | Go long or short on a perp | Market action | "Open a `SHORT` on ETH at `3x`." |
 | Take money out of a position | **Exit** | "Exit 50% when the price reaches `75¢`," or "Exit when ROI reaches `-10%`." |

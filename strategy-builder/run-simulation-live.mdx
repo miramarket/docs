@@ -27,7 +27,7 @@ Simulation follows the settings you supplied. It can reveal an incomplete or inv
 
 A simulated Polymarket trade pays the market's trading fee, on the buy and on the sale, worked out from the fee schedule the market publishes. Its profit or loss is therefore after fees, and the run page notes **Includes estimated trading fees.** A live run records the fee actually charged.
 
-A simulation is still more forgiving than a live run in other ways. For example, a simulated perp order fills at the midpoint price with no spread, trading fees, or funding. A simulated [limit order](/strategy-builder/limit-orders) fills in full at its own price when the live order book crosses that price; a live one can fill in parts, later, or not at all.
+A simulation is still more forgiving than a live run in other ways. For example, a simulated perp order fills at the midpoint price with no spread, trading fees, or funding. A simulated Polymarket [limit order](/strategy-builder/limit-orders) fills in full at its own price when the live order book crosses that price; a live one can fill in parts, later, or not at all. A perp limit order is refused in a simulated run.
 
 ## Run Live
 
@@ -35,7 +35,7 @@ A simulation is still more forgiving than a live run in other ways. For example,
 
 Before a live run starts, Miramarket asks you to confirm. Live trades do not necessarily happen immediately; the strategy can attempt them when its conditions trigger. Execution and fills are not guaranteed.
 
-A [limit order](/strategy-builder/limit-orders) in a live run is placed on Polymarket's order book and rests there until it fills, expires, or the run ends. While a buy rests, its cash is committed to the order. Stopping the run cancels its resting orders.
+A [limit order](/strategy-builder/limit-orders) in a live run is placed on Polymarket's book or on a perp's book and rests there until it fills, expires, or the run ends. While a buy rests, its cash is committed to the order, or on a perp its margin. Stopping the run cancels its resting orders.
 
 ## Sign in and add funds
 

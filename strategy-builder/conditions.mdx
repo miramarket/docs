@@ -31,7 +31,7 @@ Examples:
 
 Check the side and comparison carefully. `>` and `<` produce opposite behavior. A displayed market price is not a guarantee that an action will execute at that exact price.
 
-A Price Condition followed by a market action sends a market order once the price is seen at your threshold, so it can fill at a worse price. To trade a Polymarket market at a set price or better, make the action a [limit order](/strategy-builder/limit-orders) instead.
+A Price Condition followed by a market action sends a market order once the price is seen at your threshold, so it can fill at a worse price. To trade a Polymarket market at a set price or better, or to rest an order on a Hyperliquid perp, make the action a [limit order](/strategy-builder/limit-orders) instead.
 
 If you add more than one rule to the same condition, every rule must be met. For example, you can wait for a `YES` side to reach `60¢` **and** for the market to be within ten minutes of close.
 
@@ -99,7 +99,7 @@ Use this condition only when you understand how the market resolves and what eac
 Ask yourself:
 
 - Do you need a price threshold? Use **Price Condition**.
-- Do you want to buy or sell a Polymarket market at a set price or better? Use a [limit order](/strategy-builder/limit-orders), which is an order type on the market action, not a condition card.
+- Do you want to buy or sell a Polymarket market at a set price or better, or leave a perp order resting at your price? Use a [limit order](/strategy-builder/limit-orders), an order type on the action, not a condition card.
 - Do you want to take profit or stop a loss at a percent? Use **ROI Condition**.
 - Do you need a time trigger? Use **Time Condition**.
 - Do you need to branch after an outcome resolves? Use **Resolution**.
